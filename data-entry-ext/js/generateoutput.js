@@ -1,18 +1,31 @@
 
-function renderFinalOutput(messageGroup, message, hasError) {
+function renderFinalOutput(messageGroup, label, hasError) {
     // wait for 100 ms to render the table one by one
     // Read keys from messageGroup and generate final output - sort keys first
     const sortedKeys = Object.keys(messageGroup).sort();
     // Create table and insert textarea into table column - print lines of table
-    imagePath = message.toUpperCase().replace('ATTACHMENT:', '').trim();
+    imagePath = label.toUpperCase().replace('ATTACHMENT:', '').trim();
     const imageUrl = imageMap.get(imagePath);
     //console.log('Looking for image with key:', imagePath);
     //console.log('Available images in map:', Array.from(imageMap.keys()));
     //console.log('Found image URL:', imageUrl);
 
     // Build image HTML with fallback if image not found
-    const imgHtml = imageUrl ? `<img src="${imageUrl}" alt="${message}" style="max-width: 200px; margin-top: 10px;">` : `<div style="color: #999; padding: 10px; background: #f5f5f5; border-radius: 4px; max-width: 200px; margin-top: 10px;">Image not found</div>`;
-    var table = `<h3>${message}</h3>${imgHtml}<table>
+    const isImageTitle = label.toUpperCase().includes('ATTACHMENT:');
+    const imgHtml = imageUrl ? attachmentMediaHtml(imagePath, imageUrl, label) : `<div style="color: #999; padding: 10px; background: #f5f5f5; border-radius: 4px; max-width: 200px; margin-top: 10px;">${isAudioAttachment(imagePath) ? 'Audio' : 'Image'} not found</div>`;
+    // Each image and the blocks read from it are one section, so a group can be
+    // filled on its own — the same separator the output is already laid out by.
+    var table = '';
+    if (isImageTitle) {
+        table += `<section class="output-section"><h3>${label}</h3>${imgHtml}
+        </section>
+        `;
+    }
+    table += `<section class="output-section">
+            <div class="margin-top-small">
+                ${hasError ? '' : `<button class="btn btn-primary btn-sm" data-action="fill-group">Fill this group</button>`}
+            </div>
+            <table>
             <tbody><tr>`;
     var idx = 0;
     var allowedListSize = 40;
@@ -45,10 +58,11 @@ function renderFinalOutput(messageGroup, message, hasError) {
             lists.push(values.slice(slIdx, slIdx + allowedListSize));
         }
         lists.forEach((sublist, sublistIdx) => {
-            idx++;
-            if (idx % 6 === 0 && idx !== 0) {
+            // Start a new row once the current one already holds 6 cells.
+            if (idx > 0 && idx % 6 === 0) {
                 table += `</tr><tr>`;
             }
+            idx++;
             //🎉 ${match.join(', ')} 🎉
             var match = [];
             sublist.forEach(line => {
@@ -58,20 +72,46 @@ function renderFinalOutput(messageGroup, message, hasError) {
                 }
             });
             // create new text area dont show buttons if has error 
-            table += `<td>
+            table += `
+                <td width="16%">
                     <div class="info-text">${key} - ${sublistIdx + 1}) ${sublist.length}/${values.length} entries</div>
                     ${match.length > 0 ? match.map(m => `<span class="lottery-winning-number">🎉 ${m} 🎉</span><br/>`).join('') : ''}
                     <div>
-                        ${hasError ? '' : `<button class="fill-btn" data-action="fill" data-target="${key.substring(0, 5)}" data-targetkey="${key}" style="margin-bottom: 5px; padding: 4px 8px; font-size: 12px;">Fill</button>
-                        <button class="copy-btn" data-action="copy" style="margin-bottom: 5px; padding: 4px 8px; font-size: 12px;">Copy</button>`}
+                        ${hasError ? '' : `<button class="fill-btn" data-action="fill" data-target="${key.substring(0, 5)}" data-targetkey="${key}" style="margin-bottom: 5px; padding: 4px 8px; font-size: 11px;">Fill</button>
+                        <button class="copy-btn" data-action="copy" style="margin-bottom: 5px; padding: 4px 8px; font-size: 11px;">Copy</button>`}
                         <textarea name="formatted-output" class="output-textarea" placeholder="Formatted output..." rows="20">${sublist.join('\n')}</textarea>
                     </div>
-                    </td>`;
+                </td>
+                `;
         });
     });
-    table += `</tr></tbody></table>`;
+    for (var i = idx; i % 6 !== 0; i++) {
+        table += `<td width="16%"></td>`;
+    }
+    table += `</tr></tbody></table></section>`;
     // Append to finalOutputContent div
     document.getElementById('finalOutputContent').innerHTML += table;
+}
+
+
+/**
+ * "Fill this group" — every block shown under one image, queued in one run.
+ *
+ * The section the button sits in is the group: renderFinalOutput writes one
+ * section per image, so scoping the collection to it takes that image's blocks
+ * and leaves the rest of the page alone.
+ *
+ * Once the run starts, every queued block — and this button — is marked filled
+ * just as a single Fill marks its own block.
+ */
+function fillGroup(actionEl) {
+    const section = actionEl.closest('.output-section');
+    if (!section) {
+        alert('Could not work out which group this button belongs to.');
+        return;
+    }
+    const buttons = fillButtonsWithData(section);
+    fillAllBlocks(section, () => markBlocksFilled(buttons.concat(actionEl)));
 }
 
 
@@ -228,5 +268,6 @@ function generateFinalOutput() {
         showSuccessMessages(['Total records: ' + totalRecords + '. Final output generated successfully!']);
     }
     document.getElementById('errorLinks').innerHTML = links.join('');
+    refreshEntryDate();
 
 }

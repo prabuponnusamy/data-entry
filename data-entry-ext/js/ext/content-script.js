@@ -1,4 +1,5 @@
 
+const RELOAD_DELAY_MS = 3000; // 3 seconds
 //1DCut 1DTkt 2DCut 2DTkt  3DBox 3DCut 3DTkt 4DBox 4DCut 4DTkt 5DBox 5DCut 5DTkt
 const TARGET_1D_TKT = '1DTkt';
 const TARGET_1D_CUT = '1DCut';
@@ -271,7 +272,7 @@ function handleInsertData(type, value, quantity, scriptVersion, target1D2D, show
     }
 }
 
-function insertDataIntoFields(valuesToInsert, type, showData, supplierId, targetTkt) {
+function insertDataIntoFields(valuesToInsert, type, showData, supplierId, targetTkt, autoSubmit, entryDate) {
     //alert("No of entries to insert: " + valuesToInsert.length);
     //alert(`Supplier id ${supplierId}, target tkt ${targetTkt}`);
     //alert(supplierId + " - " + targetTkt)
@@ -298,6 +299,20 @@ function insertDataIntoFields(valuesToInsert, type, showData, supplierId, target
             }
         } else {
             alert("Supplier field not found")
+        }
+    }
+
+    // Entry date (DD-MM-YYYY): the site fills in today, which is wrong when the
+    // messages are entered the day after they were sent.
+    if (entryDate) {
+        const dateField = document.querySelector('input[name="date"]');
+        if (!dateField) {
+            alert("Date field not found");
+        } else if (dateField.value.trim() !== entryDate) {
+            dateField.value = entryDate;
+            dateField.dispatchEvent(new Event("input", { bubbles: true }));
+            dateField.dispatchEvent(new Event("change", { bubbles: true }));
+            console.log("Date set:", entryDate);
         }
     }
 
@@ -458,6 +473,19 @@ function insertDataIntoFields(valuesToInsert, type, showData, supplierId, target
             setLastValue(abcdeFieldName, num);
             setLastValue(abcdeQtyFieldName, qty);
         });
+    }
+
+    // wait for 1 second before auto submit
+    if (autoSubmit) {
+        setTimeout(() => {
+            const submitButton = document.querySelector('button[type="submit"]');
+            if (submitButton) {
+                submitButton.click();
+                //alert("Auto submit is enabled. Please click the submit button manually.");
+            } else {
+                console.warn("Submit button not found");
+            }
+        }, 1000);
     }
 
 }
